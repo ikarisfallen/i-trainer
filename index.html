@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f141a">
+  <title>Intonation Trainer</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon-192.png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <button id="back" class="icon" hidden aria-label="Back">‹</button>
+    <h1 id="title"></h1>
+    <button id="tuner-btn" class="icon" aria-label="Tuner" title="Tuner"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v7a4 4 0 0 0 8 0V3M12 14v7"/></svg></button>
+    <button id="progress-btn" class="icon" aria-label="Progress" title="Progress"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16h16"/><path d="M7.5 15.5l4-4 3 2.5 4.5-6"/></svg></button>
+    <button id="settings-btn" class="icon" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="9" cy="7" r="2.4" fill="var(--panel)"/><circle cx="15.5" cy="12" r="2.4" fill="var(--panel)"/><circle cx="7.5" cy="17" r="2.4" fill="var(--panel)"/></svg></button>
+    <button id="input" aria-label="USB input">
+      <svg class="plug" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 2.5v5M15 2.5v5M6.5 7.5h11v4.5a5.5 5.5 0 0 1-11 0zM12 17.5v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path class="slash" d="M4 4l16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+      <span id="input-label">Connect USB</span>
+      <span class="meter"><i id="level"></i></span>
+    </button>
+  </header>
+
+  <main id="home">
+    <div class="seg" data-pref="kind"><button data-v="int">Intervals</button><button data-v="arp">Chord tones</button></div>
+    <p id="about" class="note"></p>
+    <h2>Root</h2>
+    <div class="chips six" id="roots"></div>
+    <h2 id="type-head">Scale</h2>
+    <div class="chips" id="types"></div>
+    <div id="starts-row"><h2>Start from (one after the other)</h2><div class="chips four" id="starts"></div></div>
+    <div class="two">
+      <div><h2>Direction</h2><div class="seg" data-pref="dir"><button data-v="up">Up</button><button data-v="down">Down</button><button data-v="both">Both</button></div></div>
+      <div><h2>Order</h2><div class="seg" data-pref="order"><button data-v="order">In order</button><button data-v="mixed">Mixed</button></div></div>
+    </div>
+    <h2>Tell me the</h2>
+    <div class="seg" data-pref="say"><button data-v="notes">Notes</button><button data-v="degrees">Degrees</button><button data-v="both">Both</button></div>
+    <button id="fix" class="switch" role="switch"><span><b>Fix misses</b><small id="fix-text"></small></span><i></i></button>
+  </main>
+  <footer id="home-foot"><p id="last" class="note"></p><button id="go" class="main">Start</button></footer>
+
+  <main id="play" hidden>
+    <p id="where" class="note"></p>
+    <div id="dots" aria-hidden="true"></div>
+    <div id="ask"></div>
+    <div id="tiles"></div>
+    <div id="pips" hidden><i></i><i></i><i></i><span></span></div>
+    <p id="status" aria-live="polite"></p>
+    <div class="strip" id="strip"></div>
+  </main>
+  <footer id="play-foot" hidden>
+    <label class="vol"><span id="vol-name">Drone</span><input id="vol" type="range" min="0" max="100" aria-label="Drone volume"></label>
+    <div class="row"><button id="skip">Skip note</button><button id="stop">Stop</button></div>
+  </footer>
+
+  <main id="report" hidden></main>
+  <footer id="report-foot" hidden><div class="row"><button id="next-key"></button><button id="again" class="main">Again</button></div></footer>
+
+  <main id="tuner" hidden>
+    <p class="note">Play an open string. The exercises are judged against A = 440, so a string that is out makes every open note on it out.</p>
+    <div id="t-note">–</div>
+    <p id="t-cents"></p>
+    <div class="strip" id="t-strip"></div>
+  </main>
+
+  <main id="progress" hidden></main>
+
+  <main id="settings" hidden>
+    <h2>In tune within</h2>
+    <div class="seg" data-pref="tol"><button data-v="10">10</button><button data-v="15">15</button><button data-v="20">20</button><button data-v="25">25</button><button data-v="30">30</button></div>
+    <p class="note">Cents, sharp or flat. A hundred cents is a half step.</p>
+    <h2>In tune with</h2>
+    <div class="seg" data-pref="pure"><button data-v="0">Piano (equal)</button><button data-v="1">Drone (pure)</button></div>
+    <p class="note">Tuned by ear until it stops beating against a drone, a 3 sits 14 cents under the piano’s and a ♭3 16 cents over it. Pure judges by that, and tunes the drone and the organ the same way.</p>
+    <h2>Three in a row</h2>
+    <div class="seg" data-pref="lead"><button data-v="1">From the note before</button><button data-v="0">The note alone</button></div>
+    <p class="note">With Fix misses on, a note missed twice has to be right three times in a row. From the note before, you leave it and find it again each time.</p>
+    <h2>Drone</h2>
+    <div class="seg" data-pref="fifth"><button data-v="1">1 and 5</button><button data-v="0">1 only</button></div>
+    <p class="note">For Intervals. A scale with no 5, such as Locrian, always gets the 1 only.</p>
+    <h2>History</h2>
+    <button id="clear" class="danger">Clear my history</button>
+    <p id="build" class="note"></p>
+  </main>
+
+  <p id="toast" role="status" hidden></p>
+  <script src="listen.js"></script>
+  <script src="tune.js"></script>
+  <script src="music.js"></script>
+  <script src="grade.js"></script>
+  <script src="sound.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
