@@ -25,22 +25,20 @@
   </header>
 
   <main id="home">
-    <div class="seg" data-pref="kind"><button data-v="int">Intervals</button><button data-v="arp">Chord tones</button></div>
+    <div class="seg" data-pref="kind"><button data-v="int">Intervals</button><button data-v="arp">Chord tones</button><button data-v="ear">Listening</button></div>
     <p id="about" class="note"></p>
-    <h2>Root</h2>
-    <div class="chips six" id="roots"></div>
-    <h2 id="type-head">Scale</h2>
-    <div class="chips" id="types"></div>
-    <div id="starts-row"><h2>Start from (one after the other)</h2><div class="chips four" id="starts"></div></div>
-    <div class="two">
+    <div class="played"><h2>Root</h2><div class="chips six" id="roots"></div></div>
+    <div class="played"><h2 id="type-head">Scale</h2><div class="chips" id="types"></div></div>
+    <div id="starts-row" class="played"><h2>Start from (one after the other)</h2><div class="chips four" id="starts"></div></div>
+    <div class="two played">
       <div><h2>Direction</h2><div class="seg" data-pref="dir"><button data-v="up">Up</button><button data-v="down">Down</button><button data-v="both">Both</button></div></div>
       <div><h2>Order</h2><div class="seg" data-pref="order"><button data-v="order">In order</button><button data-v="mixed">Mixed</button></div></div>
     </div>
     <div class="two">
-      <div><h2>Tell me the</h2><div class="seg" data-pref="say"><button data-v="notes">Notes</button><button data-v="degrees">Degrees</button><button data-v="both">Both</button></div></div>
+      <div class="played"><h2>Tell me the</h2><div class="seg" data-pref="say"><button data-v="notes">Notes</button><button data-v="degrees">Degrees</button><button data-v="both">Both</button></div></div>
       <div><h2>Octaves</h2><div class="seg" data-pref="octs"><button data-v="1" aria-label="1 octave">1</button><button data-v="2" aria-label="2 octaves">2</button></div></div>
     </div>
-    <button id="fix" class="switch" role="switch"><span><b>Fix misses</b><small id="fix-text"></small></span><i></i></button>
+    <button id="fix" class="switch played" role="switch"><span><b>Fix misses</b><small id="fix-text"></small></span><i></i></button>
   </main>
   <footer id="home-foot"><p id="last" class="note"></p><button id="go" class="main">Start</button></footer>
 
@@ -57,6 +55,14 @@
     <label class="vol"><span id="vol-name">Drone</span><input id="vol" type="range" min="0" max="100" aria-label="Drone volume"></label>
     <div class="row"><button id="skip">Skip note</button><button id="stop">Stop</button></div>
   </footer>
+
+  <main id="listen" hidden>
+    <p id="l-score" class="note"></p>
+    <div id="l-say" aria-live="polite"></div>
+    <div id="l-notes"></div>
+    <div id="l-grid" class="chips four"></div>
+  </main>
+  <footer id="listen-foot" hidden><div class="row"><button id="l-again">Play it again</button><button id="l-next" class="main">Next</button></div></footer>
 
   <main id="report" hidden></main>
   <footer id="report-foot" hidden><div class="row"><button id="next-key"></button><button id="again" class="main">Again</button></div></footer>
@@ -93,6 +99,7 @@
   <script src="tune.js"></script>
   <script src="music.js"></script>
   <script src="grade.js"></script>
+  <script src="ear.js"></script>
   <script src="sound.js"></script>
   <script src="app.js"></script>
 </body>

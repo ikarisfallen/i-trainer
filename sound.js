@@ -45,5 +45,34 @@
   }
   const volume = (v) => { vol = v; if (out) out.gain.setTargetAtTime(v, getCtx().currentTime, 0.03); };
 
-  RP.sound = { getCtx, droneVoices, organVoices, start, stop, volume, playing: () => !!on };
+  // The piano (piano/, a note every minor third from F♯2 to F♯5; the notes between are the nearest one, sped up or slowed
+  // down). It has its own way to the speaker, so the drone's volume does not touch it.
+  const FILES = { 42: 'Fs2', 45: 'A2', 48: 'C3', 51: 'Ds3', 54: 'Fs3', 57: 'A3', 60: 'C4', 63: 'Ds4', 66: 'Fs4', 69: 'A4', 72: 'C5', 75: 'Ds5', 78: 'Fs5' };
+  const got = {}; let keys = [], turn = 0; // (turn: a sound still loading when another is asked for, or the page is left, is dropped)
+  // The first four seconds of a recording (they last up to 20, and nothing is held that long), and the gain that evens it
+  // out: they were recorded at about a third of full level, the high ones lower still.
+  function ready(b) {
+    const n = Math.min(b.length, Math.round(4 * b.sampleRate)), s = getCtx().createBuffer(b.numberOfChannels, n, b.sampleRate); let peak = 0;
+    for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c).subarray(0, n); s.copyToChannel(d, c); for (const v of d) peak = Math.max(peak, Math.abs(v)); }
+    return { buf: s, gain: Math.min(4, 0.8 / (peak || 1)) };
+  }
+  const sample = (midi) => { const at = Object.keys(FILES).map(Number).reduce((a, b) => (Math.abs(b - midi) < Math.abs(a - midi) ? b : a)); got[at] = got[at] || fetch('piano/' + FILES[at] + '.mp3').then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('no piano')))).then((b) => getCtx().decodeAudioData(b)).then(ready).catch((e) => { delete got[at]; throw e; }); return got[at].then((k) => ({ ...k, rate: Math.pow(2, (midi - at) / 12) })); };
+  const loadPiano = (midis) => Promise.all(midis.map(sample));
+  function hush() { turn++; const t = getCtx().currentTime; keys.forEach((k) => { k.g.gain.cancelScheduledValues(t); k.g.gain.setTargetAtTime(0, t, 0.04); k.s.stop(t + 0.3); }); keys = []; }
+  // Notes one after the other: `each` seconds apart, the last one left to ring. Returns when each starts, in
+  // seconds from now, or null if it was dropped.
+  async function piano(midis, each) {
+    hush();
+    const me = turn, s = await loadPiano(midis), c = getCtx();
+    if (me !== turn) return null;
+    const t = c.currentTime + 0.06;
+    s.forEach(({ buf, rate, gain }, i) => {
+      const n = c.createBufferSource(), g = c.createGain(), on = t + i * each, off = on + (i === s.length - 1 ? 2.2 : each);
+      n.buffer = buf; n.playbackRate.value = rate; g.gain.setValueAtTime(gain, on); g.gain.setTargetAtTime(0, off, 0.08);
+      n.connect(g); g.connect(c.destination); n.start(on); n.stop(off + 0.6); keys.push({ s: n, g });
+    });
+    return s.map((_, i) => 0.06 + i * each);
+  }
+
+  RP.sound = { loadPiano, piano, hush, getCtx, droneVoices, organVoices, start, stop, volume, playing: () => !!on };
 })(window.RP = window.RP || {});

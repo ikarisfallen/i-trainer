@@ -2,7 +2,7 @@
 'use strict';
 const path = require('path');
 globalThis.window = globalThis;
-['music.js', 'grade.js'].forEach((f) => require(path.join(__dirname, '..', f)));
+['music.js', 'grade.js', 'ear.js'].forEach((f) => require(path.join(__dirname, '..', f)));
 const M = RP.music, { grader, tally } = RP.grade;
 let bad = 0;
 const is = (what, got, want) => { const g = JSON.stringify(got), w = JSON.stringify(want); if (g !== w) { bad++; console.log('WRONG  ' + what + '\n   got  ' + g + '\n   want ' + w); } else console.log('ok     ' + what); };
@@ -58,5 +58,20 @@ S = make({ octaves: true, groups: M.groups({ kind: 'int', type: 'ionian', dir: '
 is('two octaves: the octave is checked, and not counted a miss', play(S, [36, 48, 36, 38, 50, 48, 52, 64]), ['on', 'on', 'on', 'octave', 'on', 'on', 'octave', 'on']);
 is('  every first try right', (({ n, ok }) => [n, ok])(tally(S)), [6, 6]);
 is('  the three in a row keep to it', play(S, [36, 53.4, 53.4, 36, 41, 53, 36, 53, 36, 53]), ['on', 'again', 'three', 'lead', 'octave', 'count', 'lead', 'count', 'lead', 'fixed']);
+
+const E = RP.ear, q = (semis, low) => ({ ...E.list(2)[semis - 1], low, wrong: [], done: false, right: false });
+is('Listening: 12 intervals, or 24', [E.list(1).length, E.list(2).length, E.list(2)[23].semis], [12, 24, 24]);
+let x = q(3, 48);
+is('right on the third guess', [E.guess(x, 4), E.guess(x, 4), E.guess(x, 5), E.left(x), E.guess(x, 3), x.right, E.guess(x, 7)], ['wrong', null, 'wrong', 1, 'right', true, null]);
+x = q(3, 48);
+is('out after three', [E.guess(x, 4), E.guess(x, 5), E.guess(x, 7), x.done, x.right], ['wrong', 'wrong', 'out', true, false]);
+is('the notes: C ♭3, C ♭10, F ♯11, C 15, B 3', [q(3, 48), q(15, 48), q(18, 41), q(24, 48), q(4, 47)].map(E.notes), [['C', 'E♭'], ['C', 'E♭'], ['F', 'B'], ['C', 'C'], ['B', 'D♯']]);
+const PC = (n) => (({ C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 })[n[0]] + (n.includes('♭') ? 11 : n.includes('♯') ? 1 : 0)) % 12;
+is('every name is the pitch played, on every note', E.list(2).every((i) => [...Array(15).keys()].every((k) => { const y = q(i.semis, 41 + k), [a, b] = E.notes(y); return PC(a) === y.low % 12 && PC(b) === (y.low + y.semis) % 12; })), true);
+for (const o of [1, 2]) {
+  const seen = {}; let last = null, twice = 0, out = 0;
+  for (let i = 0; i < 6000; i++) { const y = E.ask(o, last); if (last && y.semis === last.semis) twice++; if (y.low < 41 || y.low + y.semis > 79) out++; seen[y.semis] = (seen[y.semis] || 0) + 1; last = y; }
+  is(o + ' octave: all come up, never twice running, all within the piano', [Object.keys(seen).length, twice, out, Math.min(...Object.values(seen)) > 3000 / (12 * o)], [12 * o, 0, 0, true]);
+}
 console.log(bad ? bad + ' WRONG' : 'all good');
 process.exit(bad ? 1 : 0);

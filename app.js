@@ -1,10 +1,11 @@
 // Intonation Trainer: intervals over a drone and chord tones over an organ, on a fretless bass through a USB input.
 // The listener is Practice Tracker's (listen.js, unchanged), as are the way the input is opened and the look; the drone
-// is the song practice app's. tune.js reads how well in tune a note is, grade.js decides what comes next.
+// is the song practice app's. tune.js reads how well in tune a note is, grade.js decides what comes next. Listening plays
+// an interval on a piano, to be named (ear.js).
 (function () {
   'use strict';
-  const BUILD = '28 Dec b';
-  const { SCALES, CHORDS, FLATS, DEGREES, mod, degreesOf, names, pureCents, groups } = RP.music, { grader, tally, THREE } = RP.grade, { pitchNear } = RP.tune, sound = RP.sound, { getCtx } = sound;
+  const BUILD = '29 Dec a';
+  const { SCALES, CHORDS, FLATS, DEGREES, mod, degreesOf, names, pureCents, groups } = RP.music, { grader, tally, THREE } = RP.grade, ear = RP.ear, { pitchNear } = RP.tune, sound = RP.sound, { getCtx } = sound;
   const $ = (id) => document.getElementById(id);
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
   const FLAGS = new URLSearchParams(location.search), SIM = FLAGS.has('sim'), ANY_INPUT = FLAGS.has('any');
@@ -13,7 +14,7 @@
 
   const prefs = { kind: 'int', root: 0, scale: 'ionian', chord: 'maj7', starts: [0, 1, 2, 3], dir: 'up', octs: '1', order: 'order', say: 'notes', fix: true, tol: '20', pure: '0', lead: '1', fifth: '1', vol: 60, ...load('itr-prefs', {}) };
   const keep = () => save('itr-prefs', prefs);
-  let runs = load('itr-runs', []); // one a run: { t, id (what was played, see idOf), kind, root, type, dir, n, ok, m, sum, abs, per } (see tally in grade.js), whole (played to the end)
+  let runs = load('itr-runs', []); // one a run: { t, id (what was played, see idOf), kind, root, type, dir, n, ok, m, sum, abs, per } (see tally in grade.js), whole (played to the end). A round of Listening: kind 'ear', n (asked), ok (right on the first guess), got (right at all), per: { interval: [asked, first, at all, 0, 0] }
 
   let toastT = 0;
   function toast(text) { $('toast').textContent = text; $('toast').hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { $('toast').hidden = true; }, 7000); }
@@ -23,7 +24,7 @@
   const typeOf = () => (prefs.kind === 'arp' ? prefs.chord : prefs.scale);
   const chordName = (k) => 'C' + CHORDS[k][0];
   const spelled = (root, kind, type) => names(root, degreesOf(kind, type));
-  const titleOf = (r) => { const n = spelled(r.root, r.kind, r.type)[0]; return r.kind === 'arp' ? n + CHORDS[r.type][0] : n + ' ' + SCALES[r.type][0]; };
+  const titleOf = (r) => { if (r.kind === 'ear') return 'Listening'; const n = spelled(r.root, r.kind, r.type)[0]; return r.kind === 'arp' ? n + CHORDS[r.type][0] : n + ' ' + SCALES[r.type][0]; };
   const DIRS = { up: 'up', down: 'down', both: 'up and down' };
   const idOf = (r) => [r.kind, r.type, r.dir].concat(r.octs === 2 ? 2 : []).join(':'); // any root: the same exercise
   const pct = (a, b) => Math.round((100 * a) / b);
@@ -32,7 +33,7 @@
 
   /* ---------------- views ---------------- */
 
-  const VIEWS = ['home', 'play', 'report', 'tuner', 'progress', 'settings'];
+  const VIEWS = ['home', 'play', 'listen', 'report', 'tuner', 'progress', 'settings'];
   let view = 'home';
   function show(v, title) {
     if (view === 'home' && v !== 'home') history.pushState({ v }, '');
@@ -43,7 +44,7 @@
     $('title').textContent = title || 'Intonation';
     if (v !== 'play') $(v).scrollTop = 0;
   }
-  window.addEventListener('popstate', () => { if (run) end(false, true); show('home'); renderHome(); });
+  window.addEventListener('popstate', () => { if (run) end(false, true); if (quiz) leaveEar(); show('home'); renderHome(); });
   $('back').onclick = () => history.back();
 
   /* ---------------- home ---------------- */
@@ -57,6 +58,14 @@
     $('fix-text').textContent = 'More than ' + prefs.tol + ' cents out: play the note again. Miss it again: right ' + THREE + ' times in a row to go on.';
   }
   function renderHome() {
+    $('home').classList.toggle('ear', prefs.kind === 'ear');
+    if (prefs.kind === 'ear') {
+      renderPrefs();
+      $('about').textContent = 'You hear two notes on a piano, low then high. Name the interval, in ' + ear.TRIES + ' guesses at most. No bass needed.';
+      const l = runs.filter((r) => r.id === idOf({ kind: 'ear', type: 'ear', dir: 'up', octs: +prefs.octs })).slice(-1)[0];
+      $('last').textContent = l ? 'Last time ' + l.ok + ' of ' + l.n + ' right on the first guess.' : 'Not played yet.';
+      return;
+    }
     const arp = prefs.kind === 'arp', set = arp ? CHORDS : SCALES, key = arp ? 'chord' : 'scale';
     renderPrefs();
     $('about').textContent = arp ? 'The 1 3 5 7 of a chord, from each of its notes in turn, over the chord on an organ.' : 'The 1 and then each other note of the scale, over a drone.';
@@ -106,6 +115,7 @@
   const stayOn = () => { if (navigator.wakeLock) navigator.wakeLock.request('screen').then((w) => { if (run) run.wake = w; else w.release(); }).catch(() => {}); };
 
   function start() {
+    if (prefs.kind === 'ear') { startEar(); return; }
     getCtx().resume();
     if (!input && !SIM) { toast('Plug in the Mustang, then tap the plug.'); connect(); return; }
     const o = { kind: prefs.kind, type: typeOf(), root: prefs.root, dir: prefs.dir, octs: +prefs.octs, order: prefs.order, starts: prefs.starts, pure: prefs.pure === '1' };
@@ -186,6 +196,61 @@
     if (!quiet) report(s, r);
   }
 
+  /* ---------------- Listening ---------------- */
+
+  let quiz = null; // { octs, q (the question, see ear.js), rec (this round, kept in runs from its first answer on), tiles, lit (timers) }
+
+  function startEar() {
+    getCtx().resume();
+    quiz = { octs: +prefs.octs, q: null, lit: [], rec: { t: Date.now(), id: '', kind: 'ear', type: 'ear', dir: 'up', root: 0, octs: +prefs.octs, whole: true, n: 0, ok: 0, got: 0, per: {} } };
+    quiz.rec.id = idOf(quiz.rec);
+    show('listen', 'Listening');
+    nextEar();
+  }
+  function leaveEar() { quiz.lit.forEach(clearTimeout); quiz = null; sound.hush(); }
+  function nextEar() {
+    quiz.q = ear.ask(quiz.octs, quiz.q);
+    $('listen').scrollTop = 0;
+    drawEar(); playEar();
+  }
+  async function playEar() { // the low note, then the high one, each lit as it sounds
+    const Z = quiz; Z.lit.forEach(clearTimeout); Z.lit = []; Z.tiles.forEach((t) => t.classList.remove('now'));
+    try {
+      const at = await sound.piano([Z.q.low, Z.q.low + Z.q.semis], 1);
+      if (!at || quiz !== Z) return;
+      const light = (i) => Z.tiles.forEach((t, j) => t.classList.toggle('now', i === j));
+      at.forEach((s, i) => Z.lit.push(setTimeout(light, 1000 * s, i))); Z.lit.push(setTimeout(light, 1000 * at[1] + 1800, -1));
+    } catch (e) { if (quiz === Z) toast('The piano did not load. Check the connection, then tap Play it again.'); }
+  }
+  function drawEar() {
+    const { q, rec } = quiz, over = q.done, names = over ? ear.notes(q) : ['?', '?'], n = ear.left(q), last = q.wrong[q.wrong.length - 1], all = ear.list(quiz.octs), cap = (s) => s[0].toUpperCase() + s.slice(1);
+    $('l-score').textContent = rec.n ? rec.ok + ' of ' + rec.n + ' right on the first guess' : (quiz.octs === 2 ? 'Up to two octaves' : 'Up to an octave');
+    const big = el('b', over ? (q.right ? 'good-t' : 'bad-t') : last ? 'bad-t' : '', over ? (q.right ? 'Yes: ' + q.name : cap(q.name)) : last ? 'Not ' + (last === 24 ? '' : 'the ') + all[last - 1].name : 'Which interval?');
+    const nth = ['first', 'second', 'third'][q.wrong.length];
+    $('l-say').replaceChildren(big, document.createTextNode(over ? names.join(' to ') + ', the 1 and the ' + q.deg + '. ' + (q.right ? 'Right on the ' + nth + ' guess.' : 'That was the last guess.') : n + (n === 1 ? ' guess' : ' guesses') + ' left'));
+    quiz.tiles = names.map((x, i) => { const t = el('div', 'tile'); t.append(el('b', '', x), el('small', '', over ? (i ? q.deg : '1') : i ? 'high' : 'low')); return t; });
+    $('l-notes').replaceChildren(...quiz.tiles);
+    $('l-grid').className = 'chips four' + (over ? ' over' : '');
+    $('l-grid').replaceChildren(...all.map((x) => {
+      const no = q.wrong.includes(x.semis), yes = over && x.semis === q.semis, b = el('button', no ? 'no' : yes ? 'yes' : '');
+      b.append(el('b', '', (no ? '✗ ' : yes ? '✓ ' : '') + x.deg), el('small', '', x.name));
+      b.disabled = over || no; b.onclick = () => guessEar(x.semis);
+      return b;
+    }));
+    $('l-next').disabled = !over;
+  }
+  function guessEar(semis) {
+    const { q, rec } = quiz, r = ear.guess(q, semis); if (!r) return;
+    if (q.done) {
+      const p = rec.per[q.deg] = rec.per[q.deg] || [0, 0, 0, 0, 0], first = q.right && !q.wrong.length;
+      rec.n++; p[0]++; if (first) { rec.ok++; p[1]++; } if (q.right) { rec.got++; p[2]++; }
+      if (rec.n === 1) { runs.push(rec); runs = runs.slice(-1000); }
+      save('itr-runs', runs); // (after every answer, as the phone may close the app at any time)
+    }
+    drawEar();
+    if (r === 'out') playEar(); // heard once more, now with its name
+  }
+
   /* ---------------- after a run, and progress ---------------- */
 
   const lean = (p) => { const m = p[0] - p[4]; return m ? Math.round(p[2] / m) : null; };
@@ -197,6 +262,11 @@
       const p = per[d], tr = el('tr'), bar = el('td', 'wide'), s = el('span', 'share'), i = el('i'); i.style.width = pct(p[1], p[0]) + '%'; s.append(i); bar.append(s);
       tr.append(el('td', '', d + (nm ? ' ' + nm(d) : '')), bar, el('td', '', p[1] + ' of ' + p[0]), el('td', '', leans(lean(p)))); t.append(tr);
     });
+    return t;
+  }
+  function earTable(per) {
+    const t = el('table'), h = el('tr'); h.append(el('th', '', 'Interval'), el('th', '', ''), el('th', '', 'First guess'), el('th', '', 'In three')); t.append(h);
+    ear.list(2).filter((x) => per[x.deg]).forEach((x) => { const p = per[x.deg], tr = el('tr'), bar = el('td', 'wide'), s = el('span', 'share'), i = el('i'); i.style.width = pct(p[1], p[0]) + '%'; s.append(i); bar.append(s); tr.append(el('td', '', x.deg), bar, el('td', '', p[1] + ' of ' + p[0]), el('td', '', p[2] + ' of ' + p[0])); t.append(tr); });
     return t;
   }
   function report(s, r) {
@@ -218,9 +288,10 @@
     if (!list.length) { box.replaceChildren(el('p', 'note', 'Nothing in the last 30 days. Play an exercise and it shows here.')); return; }
     out.push(el('p', 'note', 'The last 30 days. Only the first try at each note counts, so playing it again to put it right does not raise the numbers.'));
     [['int', 'Intervals over a drone'], ['arp', 'Chord tones over a chord']].forEach(([k, text]) => { const l = list.filter((r) => r.kind === k); if (l.length) out.push(el('h2', '', text), degTable(add(l))); });
+    const heardL = list.filter((r) => r.kind === 'ear'); if (heardL.length) out.push(el('h2', '', 'Listening'), earTable(add(heardL)));
     out.push(el('h2', '', 'Latest'));
     const t = el('table');
-    list.slice(-15).reverse().forEach((r) => { const tr = el('tr'); tr.append(el('td', '', titleOf(r)), el('td', '', DIRS[r.dir] + (r.octs === 2 ? ' ×2' : '')), el('td', '', pct(r.ok, r.n) + '%'), el('td', '', new Date(r.t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))); t.append(tr); });
+    list.slice(-15).reverse().forEach((r) => { const tr = el('tr'); tr.append(el('td', '', titleOf(r)), el('td', '', r.kind === 'ear' ? (r.octs === 2 ? '2 octaves' : '1 octave') : DIRS[r.dir] + (r.octs === 2 ? ' ×2' : '')), el('td', '', pct(r.ok, r.n) + '%'), el('td', '', new Date(r.t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))); t.append(tr); });
     out.push(t); box.replaceChildren(...out);
   }
 
@@ -352,6 +423,8 @@
   $('go').onclick = start;
   $('again').onclick = start;
   $('next-key').onclick = () => { prefs.root = mod(prefs.root + 5); keep(); start(); };
+  $('l-again').onclick = () => { getCtx().resume(); playEar(); };
+  $('l-next').onclick = nextEar;
   $('stop').onclick = () => end(false);
   $('skip').onclick = () => { if (!run || run.S.done) return; if (moveT) { clearTimeout(moveT); moveT = 0; } run.S.skip(); target = null; pending = null; pStrip.reset(); if (run.S.done) { end(true); return; } say('Skipped', 'It is not counted unless you had played it.'); if (run.S.steps[run.S.pos].g !== run.shown || !run.tiles) drawGroup(); else mark(); };
   $('vol').oninput = () => { prefs.vol = +$('vol').value; keep(); sound.volume(prefs.vol / 100); };
@@ -364,17 +437,17 @@
 
   // Out of sight: the drone stops and the exercise waits where it is.
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { if (run) sound.stop(); return; }
+    if (document.hidden) { if (run) sound.stop(); if (quiz) sound.hush(); return; }
     if (run) { getCtx().resume(); if (!run.S.done) drone(); stayOn(); }
     if (input && input.stream.getAudioTracks()[0].readyState === 'ended') { closeInput(); connect(); }
   });
   // A new version on the server is loaded when the app comes back on screen with nothing being played.
-  const FILES = ['index.html', 'styles.css', 'app.js', 'listen.js', 'tune.js', 'music.js', 'grade.js', 'sound.js'];
+  const FILES = ['index.html', 'styles.css', 'app.js', 'listen.js', 'tune.js', 'music.js', 'grade.js', 'ear.js', 'sound.js'];
   const latest = () => Promise.all(FILES.map((f) => fetch(f, { cache: 'no-cache' }).then((r) => (r.ok ? r.text() : Promise.reject())))).then((t) => t.join('')).catch(() => null);
   let loaded = null; latest().then((t) => { loaded = t; });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && !run && loaded) latest().then((t) => { if (t && t !== loaded && !run) location.reload(); }); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !run && !quiz && loaded) latest().then((t) => { if (t && t !== loaded && !run && !quiz) location.reload(); }); });
   // The browser only lets sound run after a touch.
-  document.addEventListener('pointerdown', () => { if (input || run) getCtx().resume(); });
+  document.addEventListener('pointerdown', () => { if (input || run || quiz) getCtx().resume(); });
   if (navigator.mediaDevices && !SIM) {
     navigator.mediaDevices.addEventListener('devicechange', () => { if (input || $('input-label').textContent !== 'Connect USB') connect(); });
     if (navigator.permissions) navigator.permissions.query({ name: 'microphone' }).then((p) => { if (p.state === 'granted') connect(); }).catch(() => {}); // allowed on an earlier visit
@@ -387,7 +460,7 @@
     let dest = null, tone = null;
     const wire = async () => { if (!dest) { await getCtx().resume(); dest = getCtx().createMediaStreamDestination(); await listenTo(dest.stream, 'sim', 'Simulated'); } return dest; };
     window.sim = {
-      run: () => run, wire, judge: (m) => judge(m, getCtx().currentTime + 1),
+      run: () => run, quiz: () => quiz, wire, judge: (m) => judge(m, getCtx().currentTime + 1),
       async pluck(midi, len) {
         const d = await wire(), c = getCtx(), t = c.currentTime + 0.05, L = len || 1.2;
         for (let h = 1; h <= 6; h++) { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = RP.tune.hz(midi) * h; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.25 / h, t + 0.004); g.gain.setTargetAtTime(0, t + 0.01, 0.9 / h); g.gain.setTargetAtTime(0, t + L, 0.01); o.connect(g); g.connect(d); o.start(t); o.stop(t + L + 0.1); }

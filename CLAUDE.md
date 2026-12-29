@@ -6,6 +6,8 @@ into a Fender Mustang Micro over USB, on a Pixel. Built 28 December 2026. Self-p
 - **Intervals**: the 1, then each other note of a scale up to the octave, over a drone. Up, down (from a 1 down to each
   note) or both; in order or mixed.
 - **Chord tones**: 1 3 5 7 from each chosen start, over the chord on an organ. Down from the 3 is 3 1 7 5.
+- **Listening**: an interval on a piano, low note then high, named by tapping, in three guesses at most. Then the answer:
+  its name, notes and degrees. The only setting is one or two octaves. It goes on until the player leaves. No bass needed.
 - Each note is judged against a tolerance (20 cents to begin with). **Fix misses**: a miss is played again; missed again,
   it has to be right three times in a row, each time from the note before it (or the note alone: a setting).
 
@@ -16,7 +18,9 @@ into a Fender Mustang Micro over USB, on a Pixel. Built 28 December 2026. Self-p
 - `tune.js` - `pitchNear`: the pitch of a held note to about a cent. The grade reads 0.06 to 0.46 s after the attack.
 - `music.js` - scales, chords, spelling, pure tuning, and `groups()`, the notes of an exercise.
 - `grade.js` - `grader()`: what each note played was, and what comes next. `tally()`: first tries only.
-- `sound.js` - the drone (song practice app's `droneStart`: sines, 1 and 5 in three octaves) and the organ.
+- `ear.js` - Listening: the intervals, the questions, the guesses.
+- `piano/` - Salamander Grand, F♯2 to F♯5 (CC-BY 3.0: keep `CREDITS.txt`), from walking-trainer.
+- `sound.js` - the piano; the drone (song practice app's `droneStart`: sines, 1 and 5 in three octaves) and the organ.
 - `app.js` - the page, the USB input (Practice Tracker's `connect`), the runs kept, the tuner.
 
 ## Rules worth knowing

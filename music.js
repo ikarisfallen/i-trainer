@@ -71,5 +71,5 @@
     return o.order === 'mixed' ? shuffle(out) : out;
   }
 
-  RP.music = { SCALES, CHORDS, FLATS, DEGREES, mod, degreesOf, names, pureCents, groups };
+  RP.music = { SCALES, CHORDS, FLATS, DEGREES, mod, degree, degreesOf, names, pureCents, groups };
 })(window.RP = window.RP || {});

@@ -7,6 +7,7 @@
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 16px/1.35 system-ui, sans-serif; }
 body { max-width: 480px; margin: 0 auto; padding: env(safe-area-inset-top) 12px env(safe-area-inset-bottom); display: flex; flex-direction: column; overscroll-behavior: none; }
 button { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 0 10px; min-height: 44px; -webkit-tap-highlight-color: transparent; touch-action: manipulation; cursor: pointer; }
+button:disabled { opacity: .45; cursor: default; }
 button:focus-visible, input:focus-visible { outline: 2px solid #9db8ff; outline-offset: 2px; }
 [hidden] { display: none !important; }
 h2 { margin: 12px 0 6px; font-size: 13px; font-weight: 600; color: var(--dim); }
@@ -54,6 +55,9 @@ footer .note { margin: 0 0 8px; text-align: center; }
 .switch[aria-checked="true"] i::after { transform: translateX(18px); }
 .danger { width: 100%; color: var(--bad); border-color: #7c3a3a; }
 
+#home.ear .played { display: none; }
+#home.ear .two { grid-template-columns: 1fr; }
+
 /* Playing. Read from a music stand, so big. */
 #play { display: flex; flex-direction: column; text-align: center; }
 #dots { display: flex; gap: 4px; margin: 12px 0 0; }
@@ -97,6 +101,22 @@ footer .note { margin: 0 0 8px; text-align: center; }
 
 .vol { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; color: var(--dim); font-size: 14px; }
 input[type=range] { flex: 1; height: 32px; accent-color: var(--accent); }
+
+/* Listening: the two notes, and a button for each interval. */
+#listen { text-align: center; }
+#l-say { min-height: 62px; margin: 10px 0; font-size: 16px; }
+#l-say b { display: block; font-size: 26px; line-height: 1.25; }
+#l-notes { display: flex; justify-content: center; gap: 8px; margin-bottom: 14px; }
+#l-notes .tile { max-width: 130px; padding: 8px 2px; }
+#l-notes .tile b { font-size: 42px; }
+#l-grid button { min-height: 50px; padding: 4px 1px; }
+#l-grid b { display: block; font-size: 18px; }
+#l-grid small { font-size: 12px; color: var(--dim); white-space: nowrap; }
+#l-grid button:disabled { opacity: 1; }
+#l-grid .no { border-color: #8a3f3f; background: #2c1c20; color: var(--bad); }
+#l-grid .yes { border-color: var(--good); background: #17402a; color: #fff; }
+#l-grid .no small, #l-grid .yes small { color: inherit; }
+#l-grid.over button:not(.no):not(.yes) { opacity: .4; }
 
 #tuner { text-align: center; }
 #t-note { margin-top: 48px; font-size: 96px; font-weight: 650; line-height: 1.1; }
