@@ -70,6 +70,9 @@ footer .note { margin: 0 0 8px; text-align: center; }
 #tiles.many { gap: 6px; }
 #tiles.many .tile b { font-size: 34px; }
 #tiles.many .tile em { font-size: 14px; }
+#tiles.eight { display: grid; grid-template-columns: repeat(4, 1fr); }
+#tiles.eight .tile { max-width: none; padding: 8px 2px 6px; }
+#tiles.eight .tile small { min-height: 18px; font-size: 13px; }
 .tile.now { border-color: #9db8ff; color: var(--text); background: #1b2740; }
 .good-t { color: var(--good); }
 .bad-t { color: var(--bad); }

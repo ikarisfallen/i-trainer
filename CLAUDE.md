@@ -23,6 +23,9 @@ into a Fender Mustang Micro over USB, on a Pixel. Built 28 December 2026. Self-p
 
 - Any octave of the right note is accepted, so the page never says which octave to play. The one exception is the
   octave of the 1 just played, which has to be another height.
+- Over two octaves (`o.octs` 2) the octave is checked: the first note of a group settles it (`S.base`). The right note in
+  another octave is asked for again, not counted as a miss. All of it fits on the bass (F1 to E4) if started low (or high,
+  going down), which the page says.
 - Over 50 cents out is another note. With Fix misses off it is a miss and the page waits for the right one.
 - The note just played, heard again, is ignored (`same`), not counted as a miss.
 - The Mustang sends what it gets by Bluetooth back over USB. `leak()` warns when a steady tone comes in.

@@ -3,7 +3,7 @@
 // is the song practice app's. tune.js reads how well in tune a note is, grade.js decides what comes next.
 (function () {
   'use strict';
-  const BUILD = '28 Dec a';
+  const BUILD = '28 Dec b';
   const { SCALES, CHORDS, FLATS, DEGREES, mod, degreesOf, names, pureCents, groups } = RP.music, { grader, tally, THREE } = RP.grade, { pitchNear } = RP.tune, sound = RP.sound, { getCtx } = sound;
   const $ = (id) => document.getElementById(id);
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
@@ -11,7 +11,7 @@
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* full or blocked: this visit only */ } };
 
-  const prefs = { kind: 'int', root: 0, scale: 'ionian', chord: 'maj7', starts: [0, 1, 2, 3], dir: 'up', order: 'order', say: 'notes', fix: true, tol: '20', pure: '0', lead: '1', fifth: '1', vol: 60, ...load('itr-prefs', {}) };
+  const prefs = { kind: 'int', root: 0, scale: 'ionian', chord: 'maj7', starts: [0, 1, 2, 3], dir: 'up', octs: '1', order: 'order', say: 'notes', fix: true, tol: '20', pure: '0', lead: '1', fifth: '1', vol: 60, ...load('itr-prefs', {}) };
   const keep = () => save('itr-prefs', prefs);
   let runs = load('itr-runs', []); // one a run: { t, id (what was played, see idOf), kind, root, type, dir, n, ok, m, sum, abs, per } (see tally in grade.js), whole (played to the end)
 
@@ -25,7 +25,7 @@
   const spelled = (root, kind, type) => names(root, degreesOf(kind, type));
   const titleOf = (r) => { const n = spelled(r.root, r.kind, r.type)[0]; return r.kind === 'arp' ? n + CHORDS[r.type][0] : n + ' ' + SCALES[r.type][0]; };
   const DIRS = { up: 'up', down: 'down', both: 'up and down' };
-  const idOf = (r) => [r.kind, r.type, r.dir].join(':'); // any root: the same exercise
+  const idOf = (r) => [r.kind, r.type, r.dir].concat(r.octs === 2 ? 2 : []).join(':'); // any root: the same exercise
   const pct = (a, b) => Math.round((100 * a) / b);
   const cents = (c) => (c > 0 ? '+' : c < 0 ? '−' : '') + Math.abs(c);
   const offBy = (c) => (c === 0 ? 'dead on' : Math.abs(c) + ' cents ' + (c > 0 ? 'sharp' : 'flat'));
@@ -66,7 +66,7 @@
     chips('types', Object.keys(set).map((k) => [k, arp ? rootName + set[k][0] : set[k][0]]), (v) => v === prefs[key], (v) => { prefs[key] = v; });
     $('starts-row').hidden = !arp;
     if (arp) chips('starts', degreesOf('arp', prefs.chord).map((d, i) => [i, d.deg]), (v) => prefs.starts.includes(v), (v) => { const s = prefs.starts.includes(v) ? prefs.starts.filter((x) => x !== v) : prefs.starts.concat(v).sort(); if (s.length) prefs.starts = s; else toast('At least one note to start from.'); });
-    const mine = runs.filter((r) => r.whole && r.id === idOf({ kind: prefs.kind, type: typeOf(), dir: prefs.dir })), last = mine[mine.length - 1];
+    const mine = runs.filter((r) => r.whole && r.id === idOf({ kind: prefs.kind, type: typeOf(), dir: prefs.dir, octs: +prefs.octs })), last = mine[mine.length - 1];
     $('last').textContent = last ? 'Last time ' + pct(last.ok, last.n) + '% in tune, in ' + spelled(last.root, last.kind, last.type)[0] + '. Best ' + Math.max(...mine.map((r) => pct(r.ok, r.n))) + '%.' : 'Not played yet.';
   }
   document.querySelectorAll('.seg button').forEach((b) => { b.onclick = () => { prefs[b.parentElement.dataset.pref] = b.dataset.v; keep(); if (view === 'home') renderHome(); else renderPrefs(); }; });
@@ -108,16 +108,16 @@
   function start() {
     getCtx().resume();
     if (!input && !SIM) { toast('Plug in the Mustang, then tap the plug.'); connect(); return; }
-    const o = { kind: prefs.kind, type: typeOf(), root: prefs.root, dir: prefs.dir, order: prefs.order, starts: prefs.starts, pure: prefs.pure === '1' };
+    const o = { kind: prefs.kind, type: typeOf(), root: prefs.root, dir: prefs.dir, octs: +prefs.octs, order: prefs.order, starts: prefs.starts, pure: prefs.pure === '1' };
     const degs = degreesOf(o.kind, o.type), list = groups(o);
-    run = { o, degs, list, names: names(o.root, degs), hold: 0, S: grader({ groups: list, root: o.root, tol: +prefs.tol, fix: prefs.fix, lead: prefs.lead === '1', cents: (n) => (o.pure ? pureCents(n.semis, degs) : 0) }) };
+    run = { o, degs, list, names: names(o.root, degs), hold: 0, S: grader({ groups: list, root: o.root, tol: +prefs.tol, fix: prefs.fix, octaves: o.octs === 2, lead: prefs.lead === '1', cents: (n) => (o.pure ? pureCents(n.semis, degs) : 0) }) };
     show('play', titleOf(o));
-    $('where').textContent = (o.kind === 'arp' ? 'Chord tones ' : 'Intervals ') + DIRS[o.dir] + (o.pure ? ', pure tuning' : '') + (prefs.fix ? '' : ', Fix misses off');
+    $('where').textContent = (o.kind === 'arp' ? 'Chord tones ' : 'Intervals ') + DIRS[o.dir] + (o.octs === 2 ? ', 2 octaves' : '') + (o.pure ? ', pure tuning' : '') + (prefs.fix ? '' : ', Fix misses off');
     $('vol-name').textContent = o.kind === 'arp' ? 'Organ' : 'Drone';
     $('vol').setAttribute('aria-label', $('vol-name').textContent + ' volume');
     $('vol').value = prefs.vol;
     $('dots').replaceChildren(...list.map(() => el('i')));
-    pStrip.reset(); say('Take your time.', 'Let each note ring for half a second.');
+    pStrip.reset(); say('Take your time.', o.octs === 2 ? 'Start ' + (o.dir === 'down' ? 'high' : o.dir === 'up' ? 'low' : 'low to go up and high to go down') + ', so there is room for two octaves.' : 'Let each note ring for half a second.');
     target = null; pending = null;
     drawGroup(); drone(); stayOn();
   }
@@ -127,9 +127,12 @@
   function drawGroup() { // the notes of this group, big
     const S = run.S, st = S.steps[S.pos], g = run.list[st.g], two = prefs.say === 'both';
     run.shown = st.g;
-    $('ask').textContent = 'Play ' + g.notes.map(sayNote).join(g.notes.length === 2 ? ' and ' : ' ') + (g.down ? ', going down' : ', going up');
-    $('tiles').className = g.notes.length > 2 ? 'many' : '';
-    run.tiles = g.notes.map((n) => { const t = el('div', 'tile'); t.append(el('b', '', sayNote(n)), el('small', '', two ? n.deg : ''), el('em')); return t; });
+    const wide = run.o.octs === 2, pair = g.notes.length === 2, way = g.down ? 'down' : 'up';
+    $('ask').textContent = 'Play ' + (pair ? sayNote(g.notes[0]) + ' and ' + (g.notes[1].far ? 'the ' + (g.down ? 'lower ' : 'higher ') : '') + sayNote(g.notes[1]) : g.notes.slice(0, 4).map(sayNote).join(' ')) + (pair || !wide ? ', going ' + way : ', two octaves ' + way);
+    // Under a note: its degree, if both are asked for, and over two octaves where to start and which note is past the octave.
+    const under = (n, i) => [two ? n.deg : '', !wide ? '' : i === 0 ? (g.down ? 'start high' : 'start low') : pair && n.far ? '2nd octave' : ''].filter(Boolean).join(' · ');
+    $('tiles').className = pair ? '' : wide ? 'many eight' : 'many';
+    run.tiles = g.notes.map((n, i) => { const t = el('div', 'tile'); t.append(el('b', '', sayNote(n)), el('small', '', under(n, i)), el('em')); return t; });
     $('tiles').replaceChildren(...run.tiles);
     mark();
   }
@@ -151,10 +154,11 @@
     const S = run.S, r = S.heard(midi); if (!r) return;
     const now = getCtx().currentTime, st = S.steps[r.step], tile = run.tiles[st.i], em = tile.lastChild, it = the(sayNote(r.note)), what = r.wrong ? 'That was ' + the(sayPitch(midi)) + '.' : offBy(r.cents);
     const cap = what[0].toUpperCase() + what.slice(1), cls = r.ok ? 'good-t' : 'bad-t';
-    target = r.kind === 'same' ? target : r.wrong ? null : r.note;
-    if (r.kind !== 'same') { pStrip.hit(r.wrong ? null : r.cents); em.className = cls; em.textContent = r.wrong ? '✗' : (r.ok ? '✓ ' : '✗ ') + cents(r.cents); }
+    target = r.kind === 'same' || r.kind === 'octave' ? target : r.wrong ? null : r.note;
+    if (r.kind !== 'same' && r.kind !== 'octave') { pStrip.hit(r.wrong ? null : r.cents); em.className = cls; em.textContent = r.wrong ? '✗' : (r.ok ? '✓ ' : '✗ ') + cents(r.cents); }
     const next = S.done ? null : the(sayNote(S.steps[S.now()].note));
-    if (r.kind === 'same') say('Now ' + it, r.note.semis % 12 === 0 && r.note.semis ? 'The one an octave away.' : '');
+    if (r.kind === 'same') say('Now ' + it, r.note.semis % 12 === 0 && r.note.semis ? 'The one ' + (Math.abs(r.note.semis) > 12 ? 'two octaves' : 'an octave') + ' away.' : '');
+    else if (r.kind === 'octave') say('Right note, wrong octave', 'Play ' + it + ' ' + (r.low ? 'higher' : 'lower') + '.');
     else if (r.kind === 'wait') say(cap, 'Play ' + it + '.', 'bad-t');
     else if (r.kind === 'on') say(cap, '', cls);
     else if (r.kind === 'fixed') say(cap, 'Put right. Go on.', cls);
@@ -177,7 +181,7 @@
     if (r.wake) r.wake.release().catch(() => {});
     const t = tally(r.S), o = r.o;
     if (t.n < 2) { if (!quiet) history.back(); return; }
-    const s = { t: Date.now(), id: idOf(o), kind: o.kind, root: o.root, type: o.type, dir: o.dir, whole, ...t };
+    const s = { t: Date.now(), id: idOf(o), kind: o.kind, root: o.root, type: o.type, dir: o.dir, octs: o.octs, whole, ...t };
     runs.push(s); runs = runs.slice(-1000); save('itr-runs', runs);
     if (!quiet) report(s, r);
   }
@@ -216,7 +220,7 @@
     [['int', 'Intervals over a drone'], ['arp', 'Chord tones over a chord']].forEach(([k, text]) => { const l = list.filter((r) => r.kind === k); if (l.length) out.push(el('h2', '', text), degTable(add(l))); });
     out.push(el('h2', '', 'Latest'));
     const t = el('table');
-    list.slice(-15).reverse().forEach((r) => { const tr = el('tr'); tr.append(el('td', '', titleOf(r)), el('td', '', DIRS[r.dir]), el('td', '', pct(r.ok, r.n) + '%'), el('td', '', new Date(r.t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))); t.append(tr); });
+    list.slice(-15).reverse().forEach((r) => { const tr = el('tr'); tr.append(el('td', '', titleOf(r)), el('td', '', DIRS[r.dir] + (r.octs === 2 ? ' ×2' : '')), el('td', '', pct(r.ok, r.n) + '%'), el('td', '', new Date(r.t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))); t.append(tr); });
     out.push(t); box.replaceChildren(...out);
   }
 

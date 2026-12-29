@@ -2,7 +2,7 @@
 // The app's own files come from the network first (so an update shows on the next launch) and from the stored copy
 // when the network does not answer. Icons never change, so they come from the stored copy first.
 // Raise CACHE when a file is added to or removed from the list.
-const CACHE = 'itr-v1';
+const CACHE = 'itr-v2';
 const ASSETS = [
   './index.html', './styles.css', './app.js', './listen.js', './tune.js', './music.js', './grade.js', './sound.js', './manifest.webmanifest',
   './icon-192.png', './icon-512.png', './apple-touch-icon.png',

@@ -24,6 +24,11 @@ is('C△7 from the 1 and 3, up then down', told({ kind: 'arp', type: 'maj7', roo
 is('down goes down', M.groups({ kind: 'arp', type: 'maj7', dir: 'down', starts: [1] })[0].notes.map((n) => n.semis), [4, 0, -1, -5]);
 is('pure ♭7: Dorian, Mixolydian', ['dorian', 'mixolydian'].map((t) => M.pureCents(10, M.degreesOf('int', t))), [18, -4]);
 
+is('C Ionian up, two octaves: 14 pairs, to the second 1', ((g) => [g.length, g.map((x) => x.notes[1].semis), g.findIndex((x) => x.notes[1].far)])(M.groups({ kind: 'int', type: 'ionian', dir: 'up', octs: 2 })), [14, [2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19, 21, 23, 24], 7]);
+is('  and down', M.groups({ kind: 'int', type: 'ionian', dir: 'down', octs: 2 }).map((g) => g.notes[1].semis).slice(5, 9), [-10, -12, -13, -15]);
+is('C7 from the 3, two octaves up and down', M.groups({ kind: 'arp', type: 'dom7', dir: 'both', octs: 2, starts: [1] }).map((g) => g.notes.map((n) => n.semis)), [[4, 7, 10, 12, 16, 19, 22, 24], [4, 0, -2, -5, -8, -12, -14, -17]]);
+is('two octaves always fit on the bass, F1 to E4', Object.keys(M.CHORDS).every((type) => [...Array(12).keys()].every((root) => M.groups({ kind: 'arp', type, dir: 'both', octs: 2, starts: [0, 1, 2, 3] }).every((g) => { const s = g.notes.map((n) => root + n.semis), lo = Math.min(...s), hi = Math.max(...s); return [...Array(9).keys()].some((o) => lo + 12 * o >= 29 && hi + 12 * o <= 64); }))), true);
+
 const make = (x) => grader({ groups: M.groups({ kind: 'int', type: 'ionian', dir: 'up', ...x }), root: 0, tol: 20, fix: true, lead: true, cents: () => 0, ...x });
 const play = (S, list) => list.map((m) => { const r = S.heard(m); return r && r.kind; });
 let S = make();
@@ -49,5 +54,9 @@ is('fix off: out of tune goes on, a wrong note waits', play(S, [36.4, 39, 38]), 
 is('  and is scored a miss', (({ n, ok, per }) => [n, ok, per['2']])(tally(S)), [2, 0, [1, 0, 0, 0, 1]]);
 S = make({ cents: (n) => (n.semis === 4 ? -14 : 0) });
 is('pure 3rd: judged from 14 cents under', [play(S, [36, 38, 36, 39.7]), S.first[3].cents], [['on', 'on', 'on', 'on'], -16]);
+S = make({ octaves: true, groups: M.groups({ kind: 'int', type: 'ionian', dir: 'up', octs: 2 }).slice(6, 10) }); // 1-1, 1-9, 1-10, 1-11
+is('two octaves: the octave is checked, and not counted a miss', play(S, [36, 48, 36, 38, 50, 48, 52, 64]), ['on', 'on', 'on', 'octave', 'on', 'on', 'octave', 'on']);
+is('  every first try right', (({ n, ok }) => [n, ok])(tally(S)), [6, 6]);
+is('  the three in a row keep to it', play(S, [36, 53.4, 53.4, 36, 41, 53, 36, 53, 36, 53]), ['on', 'again', 'three', 'lead', 'octave', 'count', 'lead', 'count', 'lead', 'fixed']);
 console.log(bad ? bad + ' WRONG' : 'all good');
 process.exit(bad ? 1 : 0);

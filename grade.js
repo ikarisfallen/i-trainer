@@ -10,12 +10,15 @@
   const THREE = 3, NOTE = 0.5; // (a pitch within half a semitone of a note is that note, out of tune or not)
   const fold = (d) => ((d + 6) % 12 + 12) % 12 - 6; // the distance to the nearest octave of it
 
+  // Any octave of a note is right, unless o.octaves is on (exercises over two octaves): then the first note of a group may
+  // be played in any octave, and it settles where the others have to be. The right note in another octave is not counted
+  // as a miss, as the listener can take a low note for the one above it: it is asked for again.
   // o: { groups, root (0 to 11), tol (cents), fix, lead, cents(note) (how far the note is meant to be from the piano's) }
   function grader(o) {
     const steps = [];
     o.groups.forEach((g, gi) => g.notes.forEach((note, i) => steps.push({ g: gi, i, note })));
     const S = {
-      steps, pos: 0, first: [], fix: null, done: false, last: null,
+      steps, pos: 0, first: [], fix: null, done: false, last: null, base: null, // (base: { g, oct }, the octave group g is being played in)
       // The note to play now, as a step's number: in the three times in a row, first the note before.
       now: () => (S.fix && S.fix.lead ? S.pos - 1 : S.pos),
       off: (midi, note) => 100 * fold(midi - o.root - note.semis) - o.cents(note),
@@ -28,7 +31,8 @@
     // A note was played. Returns { step, note, cents, ok, wrong (another note), kind }, kind being what came of it:
     //  'on' (go on), 'again' (play it again), 'three' (now three in a row), 'count' (one of the three), 'reset' (a miss in
     //  the three), 'fixed' (the three are done, or right the second time), 'lead' (the note before, played), 'wait' (not
-    //  the note, and not counted: still waiting), 'same' (the note before, still or again).
+    //  the note, and not counted: still waiting), 'same' (the note before, still or again), 'octave' (the right note in the
+    //  wrong octave, not counted; r.low: it was too low).
     function heard(midi) {
       if (S.done) return null;
       const at = S.now(), note = steps[at].note, cents = Math.round(S.off(midi, note)), wrong = Math.abs(cents) > 100 * NOTE, ok = Math.abs(cents) <= o.tol;
@@ -38,6 +42,10 @@
         const still = Math.abs(midi - last.midi) < 0.6;
         // The same string again, when another note is wanted (or the same one an octave away, which only its height tells).
         if (still && last.note !== note && (wrong || last.note.semis !== note.semis && fold(last.note.semis - note.semis) === 0)) { r.ok = false; return say('same'); }
+      }
+      if (o.octaves && !wrong) {
+        const g = steps[at].g, oct = Math.round((midi - o.root - note.semis - cents / 100) / 12);
+        if (steps[at].i > 0 && S.base && S.base.g === g) { if (oct !== S.base.oct) { r.ok = false; r.low = oct < S.base.oct; r.kind = 'octave'; return r; } } else S.base = { g, oct };
       }
       const F = S.fix;
       if (F && F.lead) { if (wrong) return say('wait'); F.lead = false; return say('lead'); }

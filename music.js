@@ -52,16 +52,20 @@
   // The exercise as a list of groups, each a list of notes { deg, semis } (semis from the first 1: below it is minus).
   //  int: the 1 and each other note of the scale, up to the octave; going down, from a 1 down to each note.
   //  arp: the four chord tones from each chosen start (o.starts, 0 to 3), up from it, down from it, or up and then down.
+  // Over two octaves (o.octs 2) the intervals go on past the octave, to the 1 two octaves off, and the chord tones are
+  // played twice, eight notes in a row. far: the note is in the second octave.
   function groups(o) {
     const degs = degreesOf(o.kind, o.type), L = degs.length, at = (i) => { const k = ((i % L) + L) % L; return { deg: degs[k].deg, semis: degs[k].semis + 12 * Math.floor(i / L) }; };
+    const N = o.octs === 2 ? 2 : 1, far = (i, n) => (Math.abs(i) > n ? { far: true } : {});
     const ups = o.dir !== 'down', downs = o.dir !== 'up', out = [];
     if (o.kind === 'int') {
-      if (ups) for (let i = 1; i <= L; i++) out.push({ down: false, notes: [at(0), at(i)] });
-      if (downs) for (let i = 1; i <= L; i++) out.push({ down: true, notes: [at(0), at(-i)] });
+      if (ups) for (let i = 1; i <= L * N; i++) out.push({ down: false, notes: [at(0), { ...at(i), ...far(i, L) }] });
+      if (downs) for (let i = 1; i <= L * N; i++) out.push({ down: true, notes: [at(0), { ...at(-i), ...far(i, L) }] });
     } else {
+      const steps = [...Array(L * N).keys()];
       for (const s of o.starts) {
-        if (ups) out.push({ down: false, notes: [0, 1, 2, 3].map((i) => at(s + i)) });
-        if (downs) out.push({ down: true, notes: [0, 1, 2, 3].map((i) => at(s - i)) });
+        if (ups) out.push({ down: false, notes: steps.map((i) => ({ ...at(s + i), ...far(i, L - 1) })) });
+        if (downs) out.push({ down: true, notes: steps.map((i) => ({ ...at(s - i), ...far(i, L - 1) })) });
       }
     }
     return o.order === 'mixed' ? shuffle(out) : out;
