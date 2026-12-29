@@ -4,7 +4,7 @@
 // an interval on a piano, to be named (ear.js).
 (function () {
   'use strict';
-  const BUILD = '29 Dec a';
+  const BUILD = '29 Dec b';
   const { SCALES, CHORDS, FLATS, DEGREES, mod, degreesOf, names, pureCents, groups } = RP.music, { grader, tally, THREE } = RP.grade, ear = RP.ear, { pitchNear } = RP.tune, sound = RP.sound, { getCtx } = sound;
   const $ = (id) => document.getElementById(id);
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };

@@ -13,8 +13,8 @@ into a Fender Mustang Micro over USB, on a Pixel. Built 28 December 2026. Self-p
 
 ## Files
 
-- `listen.js` - Practice Tracker's listener, byte for byte (`../practice-tracker/listen.js`): when a note starts, and
-  roughly which. Change it there first, then copy.
+- `listen.js` - the listener shared with Practice Tracker: when a note starts, and roughly which. It and
+  `tools/listen-test.js` are changed in `../cellobass-tools-utils`, never here; `node sync.js` there copies them.
 - `tune.js` - `pitchNear`: the pitch of a held note to about a cent. The grade reads 0.06 to 0.46 s after the attack.
 - `music.js` - scales, chords, spelling, pure tuning, and `groups()`, the notes of an exercise.
 - `grade.js` - `grader()`: what each note played was, and what comes next. `tally()`: first tries only.
