@@ -4,7 +4,7 @@
 // an interval on a piano, to be named (ear.js).
 (function () {
   'use strict';
-  const BUILD = '29 Dec b';
+  const BUILD = '29 Dec c';
   const { SCALES, CHORDS, FLATS, DEGREES, mod, degreesOf, names, pureCents, groups } = RP.music, { grader, tally, THREE } = RP.grade, ear = RP.ear, { pitchNear } = RP.tune, sound = RP.sound, { getCtx } = sound;
   const $ = (id) => document.getElementById(id);
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
@@ -117,7 +117,7 @@
   function start() {
     if (prefs.kind === 'ear') { startEar(); return; }
     getCtx().resume();
-    if (!input && !SIM) { toast('Plug in the Mustang, then tap the plug.'); connect(); return; }
+    if (!usb.now() && !SIM) { toast('Plug in the Mustang, then tap the plug.'); connect(); return; }
     const o = { kind: prefs.kind, type: typeOf(), root: prefs.root, dir: prefs.dir, octs: +prefs.octs, order: prefs.order, starts: prefs.starts, pure: prefs.pure === '1' };
     const degs = degreesOf(o.kind, o.type), list = groups(o);
     run = { o, degs, list, names: names(o.root, degs), hold: 0, S: grader({ groups: list, root: o.root, tol: +prefs.tol, fix: prefs.fix, octaves: o.octs === 2, lead: prefs.lead === '1', cents: (n) => (o.pure ? pureCents(n.semis, degs) : 0) }) };
@@ -346,77 +346,18 @@
     tStrip.live(c);
   }
 
-  let input = null, level = 0, connecting = false;
-  const CAPTURE = `class Capture extends AudioWorkletProcessor {
-    constructor() { super(); this.buf = new Float32Array(2048); this.n = 0; this.t = 0; }
-    process(inputs) {
-      const ch = inputs[0] && inputs[0][0];
-      if (ch) {
-        if (this.n === 0) this.t = currentFrame / sampleRate;
-        this.buf.set(ch, this.n); this.n += ch.length;
-        if (this.n >= this.buf.length) { this.port.postMessage({ t: this.t, data: this.buf }, [this.buf.buffer]); this.buf = new Float32Array(2048); this.n = 0; }
-      }
-      return true;
-    }
-  }
-  registerProcessor('capture', Capture);`;
-
-  function setInput(label) {
-    const bad = !input && label !== 'Connect USB';
-    $('input-label').textContent = label; $('input').title = label;
-    $('input').classList.toggle('on', !!input); $('input').classList.toggle('bad', bad);
-    if (bad) toast(label === 'Allow the mic' ? 'The app needs permission to use the microphone input.' : label + '.');
-  }
-  function closeInput() {
-    if (!input) return;
-    input.stream.getTracks().forEach((t) => { t.onended = null; t.stop(); });
-    input.node.port.onmessage = null; input.src.disconnect(); input.node.disconnect();
-    input = null; level = 0; pending = null; near = null; buf = new Float32Array(0);
-  }
-  async function listenTo(stream, id, label) {
-    const c = getCtx(); sr = c.sampleRate;
-    if (!c.captureReady) c.captureReady = c.audioWorklet.addModule(URL.createObjectURL(new Blob([CAPTURE], { type: 'application/javascript' })));
-    await c.captureReady;
-    const src = c.createMediaStreamSource(stream), sink = c.createGain(), node = new AudioWorkletNode(c, 'capture', { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1, channelCountMode: 'explicit' });
-    const listener = RP.analysis.liveListener(sr, 0.5);
-    node.port.onmessage = (ev) => {
-      const d = ev.data.data; let peak = 0;
-      for (let i = 0; i < d.length; i += 4) peak = Math.max(peak, Math.abs(d[i]));
-      level = Math.max(peak, level * 0.8);
-      block(d, ev.data.t, listener.push(d, ev.data.t));
-    };
-    sink.gain.value = 0; // the input is listened to, never played back
-    src.connect(node); node.connect(sink); sink.connect(c.destination);
-    input = { id, stream, src, node };
-    stream.getAudioTracks()[0].onended = () => { closeInput(); setInput('USB unplugged'); };
-    setInput(label);
-  }
-  // Find the USB input and open it. Nothing else is ever opened (?any: the default input, for trying it on a computer).
-  async function connect() {
-    if (connecting || SIM) return;
-    connecting = true;
-    try {
-      const md = navigator.mediaDevices;
-      if (!md || !md.getUserMedia) throw new Error('no audio input');
-      getCtx().resume();
-      const list = async () => (await md.enumerateDevices()).filter((d) => d.kind === 'audioinput');
-      let devs = await list();
-      if (!devs.some((d) => d.label)) { (await md.getUserMedia({ audio: true })).getTracks().forEach((t) => t.stop()); devs = await list(); } // names stay hidden until the mic is allowed
-      const usb = devs.find((d) => /usb|mustang/i.test(d.label)), dev = usb || (ANY_INPUT && devs.length ? { deviceId: '', label: 'Default input' } : null);
-      if (input && dev && input.id === dev.deviceId) return;
-      closeInput();
-      if (!dev) { setInput('No USB input'); return; }
-      const audio = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
-      if (dev.deviceId) audio.deviceId = { exact: dev.deviceId };
-      await listenTo(await md.getUserMedia({ audio }), dev.deviceId, usb ? 'USB connected' : dev.label);
-    } catch (e) { closeInput(); setInput(e && e.name === 'NotAllowedError' ? 'Allow the mic' : 'No USB input'); } finally { connecting = false; }
-  }
-  function meter() {
-    const db = level > 0 ? 20 * Math.log10(level) : -100;
-    $('level').style.height = Math.max(0, Math.min(100, ((db + 60) / 60) * 100)) + '%';
-    $('level').style.background = level > 0.95 ? 'var(--bad)' : '';
-    requestAnimationFrame(meter);
-  }
+  // How it is found and opened, and the level bar: usb.js (?any: the default input, for trying it on a computer)
+  const usb = RP.usb.input({
+    ctx: getCtx, any: ANY_INPUT,
+    show(label, on) {
+      const bad = !on && label !== 'Connect USB';
+      $('input-label').textContent = label; $('input').title = label;
+      $('input').classList.toggle('on', on); $('input').classList.toggle('bad', bad);
+      if (bad) toast(label === 'Allow the mic' ? 'The app needs permission to use the microphone input.' : label + '.');
+    },
+    listen(rate) { sr = rate; const listener = RP.analysis.liveListener(rate, 0.5); return (d, t) => block(d, t, listener.push(d, t)); },
+    closed() { pending = null; near = null; buf = new Float32Array(0); },
+  }), connect = () => { if (!SIM) usb.connect(); };
 
   /* ---------------- wiring ---------------- */
 
@@ -429,7 +370,7 @@
   $('skip').onclick = () => { if (!run || run.S.done) return; if (moveT) { clearTimeout(moveT); moveT = 0; } run.S.skip(); target = null; pending = null; pStrip.reset(); if (run.S.done) { end(true); return; } say('Skipped', 'It is not counted unless you had played it.'); if (run.S.steps[run.S.pos].g !== run.shown || !run.tiles) drawGroup(); else mark(); };
   $('vol').oninput = () => { prefs.vol = +$('vol').value; keep(); sound.volume(prefs.vol / 100); };
   $('input').onclick = connect;
-  $('tuner-btn').onclick = () => { show('tuner', 'Tuner'); tStrip.reset(5); near = null; $('t-note').textContent = '–'; $('t-cents').textContent = ''; if (!input) connect(); };
+  $('tuner-btn').onclick = () => { show('tuner', 'Tuner'); tStrip.reset(5); near = null; $('t-note').textContent = '–'; $('t-cents').textContent = ''; if (!usb.now()) connect(); };
   $('progress-btn').onclick = () => { show('progress', 'Progress'); renderProgress(); };
   $('settings-btn').onclick = () => { show('settings', 'Settings'); renderPrefs(); };
   $('clear').onclick = () => { if (!runs.length) toast('There is no history yet.'); else if (confirm('Clear all ' + runs.length + ' runs? This cannot be undone.')) { runs = []; save('itr-runs', runs); toast('Cleared.'); } };
@@ -439,17 +380,17 @@
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { if (run) sound.stop(); if (quiz) sound.hush(); return; }
     if (run) { getCtx().resume(); if (!run.S.done) drone(); stayOn(); }
-    if (input && input.stream.getAudioTracks()[0].readyState === 'ended') { closeInput(); connect(); }
+    if (usb.ended()) { usb.close(); connect(); }
   });
   // A new version on the server is loaded when the app comes back on screen with nothing being played.
-  const FILES = ['index.html', 'styles.css', 'app.js', 'listen.js', 'tune.js', 'music.js', 'grade.js', 'ear.js', 'sound.js'];
+  const FILES = ['index.html', 'styles.css', 'app.js', 'listen.js', 'usb.js', 'samples.js', 'tune.js', 'music.js', 'grade.js', 'ear.js', 'sound.js'];
   const latest = () => Promise.all(FILES.map((f) => fetch(f, { cache: 'no-cache' }).then((r) => (r.ok ? r.text() : Promise.reject())))).then((t) => t.join('')).catch(() => null);
   let loaded = null; latest().then((t) => { loaded = t; });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !run && !quiz && loaded) latest().then((t) => { if (t && t !== loaded && !run && !quiz) location.reload(); }); });
   // The browser only lets sound run after a touch.
-  document.addEventListener('pointerdown', () => { if (input || run || quiz) getCtx().resume(); });
+  document.addEventListener('pointerdown', () => { if (usb.now() || run || quiz) getCtx().resume(); });
   if (navigator.mediaDevices && !SIM) {
-    navigator.mediaDevices.addEventListener('devicechange', () => { if (input || $('input-label').textContent !== 'Connect USB') connect(); });
+    navigator.mediaDevices.addEventListener('devicechange', () => { if (usb.now() || $('input-label').textContent !== 'Connect USB') connect(); });
     if (navigator.permissions) navigator.permissions.query({ name: 'microphone' }).then((p) => { if (p.state === 'granted') connect(); }).catch(() => {}); // allowed on an earlier visit
   }
   if ('serviceWorker' in navigator && !SIM) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
@@ -458,7 +399,7 @@
   // through the same input path as the bass; sim.leak(true) sends a steady tone in, as Bluetooth would the drone.
   if (SIM) {
     let dest = null, tone = null;
-    const wire = async () => { if (!dest) { await getCtx().resume(); dest = getCtx().createMediaStreamDestination(); await listenTo(dest.stream, 'sim', 'Simulated'); } return dest; };
+    const wire = async () => { if (!dest) { await getCtx().resume(); dest = getCtx().createMediaStreamDestination(); await usb.use(dest.stream, 'sim', 'Simulated'); } return dest; };
     window.sim = {
       run: () => run, quiz: () => quiz, wire, judge: (m) => judge(m, getCtx().currentTime + 1),
       async pluck(midi, len) {
@@ -469,5 +410,5 @@
     };
   }
   if (history.state) history.replaceState(null, '');
-  show('home'); renderHome(); meter();
+  show('home'); renderHome(); usb.meter($('level'));
 })();

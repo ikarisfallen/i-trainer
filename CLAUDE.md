@@ -19,9 +19,11 @@ into a Fender Mustang Micro over USB, on a Pixel. Built 28 December 2026. Self-p
 - `music.js` - scales, chords, spelling, pure tuning, and `groups()`, the notes of an exercise.
 - `grade.js` - `grader()`: what each note played was, and what comes next. `tally()`: first tries only.
 - `ear.js` - Listening: the intervals, the questions, the guesses.
-- `piano/` - Salamander Grand, F♯2 to F♯5 (CC-BY 3.0: keep `CREDITS.txt`), from walking-trainer.
-- `sound.js` - the piano; the drone (song practice app's `droneStart`: sines, 1 and 5 in three octaves) and the organ.
-- `app.js` - the page, the USB input (Practice Tracker's `connect`), the runs kept, the tuner.
+- `usb.js` (finds and opens the USB input) and `samples.js` (the piano's notes) - shared with the other bass apps: change them in
+  `../cellobass-tools-utils`, then `node sync.js` there.
+- `piano/` - Salamander Grand, F♯2 to F♯5 (CC-BY 3.0: keep `CREDITS.txt`), also from there.
+- `sound.js` - playing the piano; the drone (song practice app's `droneStart`: sines, 1 and 5 in three octaves) and the organ.
+- `app.js` - the page, what is done with the USB input's sound, the runs kept, the tuner.
 
 ## Rules worth knowing
 
