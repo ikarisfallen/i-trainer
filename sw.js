@@ -2,7 +2,7 @@
 // The app's own files come from the network first (so an update shows on the next launch) and from the stored copy
 // when the network does not answer. Icons and the piano never change, so they come from the stored copy first.
 // Raise CACHE when a file is added to or removed from the list.
-const CACHE = 'itr-v5';
+const CACHE = 'itr-v6';
 const ASSETS = [
   './index.html', './styles.css', './app.js', './listen.js', './usb.js', './samples.js', './tune.js', './music.js', './grade.js', './ear.js', './sound.js', './manifest.webmanifest',
   ...['Fs2', 'A2', 'C3', 'Ds3', 'Fs3', 'A3', 'C4', 'Ds4', 'Fs4', 'A4', 'C5', 'Ds5', 'Fs5'].map((n) => './piano/' + n + '.mp3'),

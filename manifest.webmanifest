@@ -1,6 +1,6 @@
 {
-  "name": "Intonation Trainer",
-  "short_name": "Intonation",
+  "name": "i-trainer",
+  "short_name": "i-trainer",
   "description": "Intervals over a drone and chord tones over an organ, graded for intonation on a fretless bass.",
   "start_url": "./index.html",
   "scope": "./",

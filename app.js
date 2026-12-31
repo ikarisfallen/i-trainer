@@ -1,10 +1,10 @@
-// Intonation Trainer: intervals over a drone and chord tones over an organ, on a fretless bass through a USB input.
+// i-trainer: intervals over a drone and chord tones over an organ, on a fretless bass through a USB input.
 // The listener is Practice Tracker's (listen.js, unchanged), as are the way the input is opened and the look; the drone
 // is the song practice app's. tune.js reads how well in tune a note is, grade.js decides what comes next. Listening plays
 // an interval on a piano, to be named (ear.js).
 (function () {
   'use strict';
-  const BUILD = '29 Dec c';
+  const BUILD = '31 Dec a';
   const { SCALES, CHORDS, FLATS, DEGREES, mod, degreesOf, names, pureCents, groups } = RP.music, { grader, tally, THREE } = RP.grade, ear = RP.ear, { pitchNear } = RP.tune, sound = RP.sound, { getCtx } = sound;
   const $ = (id) => document.getElementById(id);
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
@@ -41,7 +41,7 @@
     VIEWS.forEach((x) => { $(x).hidden = x !== v; const f = $(x + '-foot'); if (f) f.hidden = x !== v; });
     $('back').hidden = v === 'home';
     ['tuner-btn', 'progress-btn', 'settings-btn'].forEach((b) => { $(b).hidden = v !== 'home'; });
-    $('title').textContent = title || 'Intonation';
+    $('title').textContent = title || 'i-trainer';
     if (v !== 'play') $(v).scrollTop = 0;
   }
   window.addEventListener('popstate', () => { if (run) end(false, true); if (quiz) leaveEar(); show('home'); renderHome(); });

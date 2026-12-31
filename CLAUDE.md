@@ -1,4 +1,4 @@
-# Intonation Trainer
+# i-trainer
 
 A static, installable web app (no build, no dependencies) for one player: a fretless bass tuned in fifths (F1 C2 G2 D3),
 into a Fender Mustang Micro over USB, on a Pixel. Built 28 December 2026. Self-paced: there is no tempo.
