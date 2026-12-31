@@ -6,7 +6,8 @@ into a Fender Mustang Micro over USB, on a Pixel. Built 28 December 2026. Self-p
 - **Intervals**: the 1, then each other note of a scale up to the octave, over a drone. Up, down (from a 1 down to each
   note) or both; in order or mixed.
 - **Chord tones**: 1 3 5 7 from each chosen start, over the chord on an organ. Down from the 3 is 3 1 7 5.
-- **Listening**: an interval on a piano, low note then high or both together (`prefs.how`), named by tapping, in three guesses at most. Then the answer:
+- **Listening**: an interval on a piano, one note after the other (up, down or either: `prefs.way`)
+  or both together (`prefs.how`), named by tapping, in three guesses at most. Then the answer:
   its name, notes and degrees. The other setting is one or two octaves. It goes on until the player leaves. No bass needed.
 - Each note is judged against a tolerance (20 cents to begin with). **Fix misses**: a miss is played again; missed again,
   it has to be right three times in a row, each time from the note before it (or the note alone: a setting).

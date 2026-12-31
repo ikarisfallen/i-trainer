@@ -73,5 +73,6 @@ for (const o of [1, 2]) {
   for (let i = 0; i < 6000; i++) { const y = E.ask(o, last); if (last && y.semis === last.semis) twice++; if (y.low < 41 || y.low + y.semis > 79) out++; seen[y.semis] = (seen[y.semis] || 0) + 1; last = y; }
   is(o + ' octave: all come up, never twice running, all within the piano', [Object.keys(seen).length, twice, out, Math.min(...Object.values(seen)) > 3000 / (12 * o)], [12 * o, 0, 0, true]);
 }
+is('Listening up, down, either', ['up', 'down', 'both', undefined].map((w) => { const n = [...Array(400).keys()].filter(() => E.ask(1, null, w).down).length; return n === 0 ? 'never down' : n === 400 ? 'always down' : n > 140 && n < 260 ? 'half and half' : n; }), ['never down', 'always down', 'half and half', 'never down']);
 console.log(bad ? bad + ' WRONG' : 'all good');
 process.exit(bad ? 1 : 0);

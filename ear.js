@@ -14,9 +14,10 @@
   const list = (octs) => ALL.slice(0, octs === 2 ? 24 : 12);
 
   // The next question: any interval but the last one, on any note from F2 to G3 (so that the higher note is G5 at most).
-  function ask(octs, last) {
+  // way: 'down' plays the higher note first, 'both' is either, by chance. The 1 is the lower note whichever comes first.
+  function ask(octs, last, way) {
     const l = list(octs).filter((x) => !last || x.semis !== last.semis), x = l[Math.floor(Math.random() * l.length)];
-    return { ...x, low: 41 + Math.floor(Math.random() * 15), wrong: [], done: false, right: false };
+    return { ...x, low: 41 + Math.floor(Math.random() * 15), down: way === 'down' || (way === 'both' && Math.random() < 0.5), wrong: [], done: false, right: false };
   }
   // A guess. Returns 'right', 'wrong' (try again), 'out' (that was the last guess), or null (already over, or already guessed).
   function guess(q, semis) {
