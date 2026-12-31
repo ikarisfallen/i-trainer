@@ -4,7 +4,7 @@
 // an interval on a piano, to be named (ear.js).
 (function () {
   'use strict';
-  const BUILD = '31 Dec a';
+  const BUILD = '31 Dec b';
   const { SCALES, CHORDS, FLATS, DEGREES, mod, degreesOf, names, pureCents, groups } = RP.music, { grader, tally, THREE } = RP.grade, ear = RP.ear, { pitchNear } = RP.tune, sound = RP.sound, { getCtx } = sound;
   const $ = (id) => document.getElementById(id);
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
@@ -12,9 +12,9 @@
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* full or blocked: this visit only */ } };
 
-  const prefs = { kind: 'int', root: 0, scale: 'ionian', chord: 'maj7', starts: [0, 1, 2, 3], dir: 'up', octs: '1', order: 'order', say: 'notes', fix: true, tol: '20', pure: '0', lead: '1', fifth: '1', vol: 60, ...load('itr-prefs', {}) };
+  const prefs = { kind: 'int', root: 0, scale: 'ionian', chord: 'maj7', starts: [0, 1, 2, 3], dir: 'up', octs: '1', how: 'after', order: 'order', say: 'notes', fix: true, tol: '20', pure: '0', lead: '1', fifth: '1', vol: 60, ...load('itr-prefs', {}) };
   const keep = () => save('itr-prefs', prefs);
-  let runs = load('itr-runs', []); // one a run: { t, id (what was played, see idOf), kind, root, type, dir, n, ok, m, sum, abs, per } (see tally in grade.js), whole (played to the end). A round of Listening: kind 'ear', n (asked), ok (right on the first guess), got (right at all), per: { interval: [asked, first, at all, 0, 0] }
+  let runs = load('itr-runs', []); // one a run: { t, id (what was played, see idOf), kind, root, type, dir, n, ok, m, sum, abs, per } (see tally in grade.js), whole (played to the end). A round of Listening: kind 'ear', n (asked), ok (right on the first guess), got (right at all), how ('after' or 'together'; not there before 31 Dec 2026: after), per: { interval: [asked, first, at all, 0, 0] }
 
   let toastT = 0;
   function toast(text) { $('toast').textContent = text; $('toast').hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { $('toast').hidden = true; }, 7000); }
@@ -26,7 +26,7 @@
   const spelled = (root, kind, type) => names(root, degreesOf(kind, type));
   const titleOf = (r) => { if (r.kind === 'ear') return 'Listening'; const n = spelled(r.root, r.kind, r.type)[0]; return r.kind === 'arp' ? n + CHORDS[r.type][0] : n + ' ' + SCALES[r.type][0]; };
   const DIRS = { up: 'up', down: 'down', both: 'up and down' };
-  const idOf = (r) => [r.kind, r.type, r.dir].concat(r.octs === 2 ? 2 : []).join(':'); // any root: the same exercise
+  const idOf = (r) => [r.kind, r.type, r.dir].concat(r.octs === 2 ? 2 : [], r.how === 'together' ? 'together' : []).join(':'); // any root: the same exercise
   const pct = (a, b) => Math.round((100 * a) / b);
   const cents = (c) => (c > 0 ? '+' : c < 0 ? '−' : '') + Math.abs(c);
   const offBy = (c) => (c === 0 ? 'dead on' : Math.abs(c) + ' cents ' + (c > 0 ? 'sharp' : 'flat'));
@@ -61,8 +61,8 @@
     $('home').classList.toggle('ear', prefs.kind === 'ear');
     if (prefs.kind === 'ear') {
       renderPrefs();
-      $('about').textContent = 'You hear two notes on a piano, low then high. Name the interval, in ' + ear.TRIES + ' guesses at most. No bass needed.';
-      const l = runs.filter((r) => r.id === idOf({ kind: 'ear', type: 'ear', dir: 'up', octs: +prefs.octs })).slice(-1)[0];
+      $('about').textContent = 'You hear two notes on a piano, ' + (prefs.how === 'together' ? 'both at once' : 'low then high') + '. Name the interval, in ' + ear.TRIES + ' guesses at most. No bass needed.';
+      const l = runs.filter((r) => r.id === idOf({ kind: 'ear', type: 'ear', dir: 'up', octs: +prefs.octs, how: prefs.how })).slice(-1)[0];
       $('last').textContent = l ? 'Last time ' + l.ok + ' of ' + l.n + ' right on the first guess.' : 'Not played yet.';
       return;
     }
@@ -202,7 +202,7 @@
 
   function startEar() {
     getCtx().resume();
-    quiz = { octs: +prefs.octs, q: null, lit: [], rec: { t: Date.now(), id: '', kind: 'ear', type: 'ear', dir: 'up', root: 0, octs: +prefs.octs, whole: true, n: 0, ok: 0, got: 0, per: {} } };
+    quiz = { octs: +prefs.octs, q: null, lit: [], rec: { t: Date.now(), id: '', kind: 'ear', type: 'ear', dir: 'up', root: 0, octs: +prefs.octs, how: prefs.how, whole: true, n: 0, ok: 0, got: 0, per: {} } };
     quiz.rec.id = idOf(quiz.rec);
     show('listen', 'Listening');
     nextEar();
@@ -213,12 +213,12 @@
     $('listen').scrollTop = 0;
     drawEar(); playEar();
   }
-  async function playEar() { // the low note, then the high one, each lit as it sounds
-    const Z = quiz; Z.lit.forEach(clearTimeout); Z.lit = []; Z.tiles.forEach((t) => t.classList.remove('now'));
+  async function playEar() { // the low note, then the high one, or both at once: each lit as it sounds
+    const Z = quiz, both = Z.rec.how === 'together'; Z.lit.forEach(clearTimeout); Z.lit = []; Z.tiles.forEach((t) => t.classList.remove('now'));
     try {
-      const at = await sound.piano([Z.q.low, Z.q.low + Z.q.semis], 1);
+      const at = await sound.piano([Z.q.low, Z.q.low + Z.q.semis], both ? 0 : 1);
       if (!at || quiz !== Z) return;
-      const light = (i) => Z.tiles.forEach((t, j) => t.classList.toggle('now', i === j));
+      const light = (i) => Z.tiles.forEach((t, j) => t.classList.toggle('now', i === j || (both && i >= 0)));
       at.forEach((s, i) => Z.lit.push(setTimeout(light, 1000 * s, i))); Z.lit.push(setTimeout(light, 1000 * at[1] + 1800, -1));
     } catch (e) { if (quiz === Z) toast('The piano did not load. Check the connection, then tap Play it again.'); }
   }
@@ -288,10 +288,10 @@
     if (!list.length) { box.replaceChildren(el('p', 'note', 'Nothing in the last 30 days. Play an exercise and it shows here.')); return; }
     out.push(el('p', 'note', 'The last 30 days. Only the first try at each note counts, so playing it again to put it right does not raise the numbers.'));
     [['int', 'Intervals over a drone'], ['arp', 'Chord tones over a chord']].forEach(([k, text]) => { const l = list.filter((r) => r.kind === k); if (l.length) out.push(el('h2', '', text), degTable(add(l))); });
-    const heardL = list.filter((r) => r.kind === 'ear'); if (heardL.length) out.push(el('h2', '', 'Listening'), earTable(add(heardL)));
+    [[false, 'Listening, one after the other'], [true, 'Listening, together']].forEach(([both, text]) => { const l = list.filter((r) => r.kind === 'ear' && (r.how === 'together') === both); if (l.length) out.push(el('h2', '', text), earTable(add(l))); });
     out.push(el('h2', '', 'Latest'));
     const t = el('table');
-    list.slice(-15).reverse().forEach((r) => { const tr = el('tr'); tr.append(el('td', '', titleOf(r)), el('td', '', r.kind === 'ear' ? (r.octs === 2 ? '2 octaves' : '1 octave') : DIRS[r.dir] + (r.octs === 2 ? ' ×2' : '')), el('td', '', pct(r.ok, r.n) + '%'), el('td', '', new Date(r.t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))); t.append(tr); });
+    list.slice(-15).reverse().forEach((r) => { const tr = el('tr'); tr.append(el('td', '', titleOf(r)), el('td', '', r.kind === 'ear' ? (r.how === 'together' ? 'together' : 'in turn') + (r.octs === 2 ? ' ×2' : '') : DIRS[r.dir] + (r.octs === 2 ? ' ×2' : '')), el('td', '', pct(r.ok, r.n) + '%'), el('td', '', new Date(r.t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))); t.append(tr); });
     out.push(t); box.replaceChildren(...out);
   }
 

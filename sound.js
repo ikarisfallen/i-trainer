@@ -51,7 +51,8 @@
   let keys = [], turn = 0; // (turn: a sound still loading when another is asked for, or the page is left, is dropped)
   const loadPiano = (midis) => grand.ready(midis);
   function hush() { turn++; const t = getCtx().currentTime; keys.forEach((k) => { k.g.gain.cancelScheduledValues(t); k.g.gain.setTargetAtTime(0, t, 0.04); k.s.stop(t + 0.3); }); keys = []; }
-  // Notes one after the other: `each` seconds apart, the last one left to ring. Returns when each starts, in
+  // Notes one after the other: `each` seconds apart, the last one left to ring; or with
+  // `each` 0 all at once, each quieter so that they do not clip. Returns when each starts, in
   // seconds from now, or null if it was dropped.
   async function piano(midis, each) {
     hush();
@@ -59,8 +60,8 @@
     if (me !== turn) return null;
     const t = c.currentTime + 0.06;
     midis.forEach((midi, i) => {
-      const { buf, rate, gain } = grand.key(s, midi), n = c.createBufferSource(), g = c.createGain(), on = t + i * each, off = on + (i === midis.length - 1 ? 2.2 : each);
-      n.buffer = buf; n.playbackRate.value = rate; g.gain.setValueAtTime(gain, on); g.gain.setTargetAtTime(0, off, 0.08);
+      const { buf, rate, gain } = grand.key(s, midi), n = c.createBufferSource(), g = c.createGain(), on = t + i * each, off = on + (!each || i === midis.length - 1 ? 2.2 : each), loud = each ? gain : gain * 0.6;
+      n.buffer = buf; n.playbackRate.value = rate; g.gain.setValueAtTime(loud, on); g.gain.setTargetAtTime(0, off, 0.08);
       n.connect(g); g.connect(c.destination); n.start(on); n.stop(off + 0.6); keys.push({ s: n, g });
     });
     return midis.map((_, i) => 0.06 + i * each);

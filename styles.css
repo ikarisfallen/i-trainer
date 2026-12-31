@@ -55,7 +55,7 @@ footer .note { margin: 0 0 8px; text-align: center; }
 .switch[aria-checked="true"] i::after { transform: translateX(18px); }
 .danger { width: 100%; color: var(--bad); border-color: #7c3a3a; }
 
-#home.ear .played { display: none; }
+#home.ear .played, #home:not(.ear) .heard { display: none; }
 #home.ear .two { grid-template-columns: 1fr; }
 
 /* Playing. Read from a music stand, so big. */
